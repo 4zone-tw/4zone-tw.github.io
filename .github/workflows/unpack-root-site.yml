@@ -1,0 +1,37 @@
+name: unpack-root-site
+on:
+  push:
+    paths:
+      - root-site.zip
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack helper to repository root
+        run: |
+          set -euo pipefail
+          test -f root-site.zip
+          rm -rf /tmp/root-site-unpack
+          mkdir -p /tmp/root-site-unpack
+          unzip -q -o root-site.zip -d /tmp/root-site-unpack
+          src=/tmp/root-site-unpack
+          if [ ! -d "$src/__" ]; then
+            count=$(find "$src" -mindepth 1 -maxdepth 1 -type d | wc -l)
+            files=$(find "$src" -mindepth 1 -maxdepth 1 -type f | wc -l)
+            if [ "$count" -eq 1 ] && [ "$files" -eq 0 ]; then
+              inner=$(find "$src" -mindepth 1 -maxdepth 1 -type d)
+              if [ -d "$inner/__" ] || [ -f "$inner/index.html" ]; then src="$inner"; fi
+            fi
+          fi
+          test -d "$src/__"
+          cp -a "$src"/. .
+          rm -f root-site.zip
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A
+          git commit -m "Add standalone auth helper root site"
+          git push
